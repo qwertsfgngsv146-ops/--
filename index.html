@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>دواك - المنصة الطبية المتكاملة</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;900&display=swap');
+        body { font-family: 'Cairo', sans-serif; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+
+    <!-- تطبيق دواك بالكامل -->
+    <div id="app" class="w-full min-h-screen flex flex-col">
+        <!-- المحتوى يتغير ديناميكياً عبر الجافاسكريبت -->
+    </div>
+
+    <script>
+        // قاعدة البيانات الموسعة للأدوية المتنوعة مع الصيدليات والمحافظات
+        const initialMedicines = [
+            { name: "بانادول إكسترا", dose: "500 ملغ", category: "مسكن ومخفض حرارة", pharmacies: [
+                { name: "صيدلية النور", governorate: "القاهرة", available: true },
+                { name: "صيدلية الشروق", governorate: "الجيزة", available: true },
+                { name: "صيدلية الأمان", governorate: "الإسكندرية", available: true }
+            ]},
+            { name: "أوميبرازول", dose: "20 ملغ", category: "مضاد للحموضة المعدية", pharmacies: [
+                { name: "صيدلية الأمان", governorate: "الإسكندرية", available: true },
+                { name: "صيدلية الدكتورة آية", governorate: "القاهرة", available: true },
+                { name: "صيدلية الشفا", governorate: "بني سويف", available: false }
+            ]},
+            { name: "أوجمنتين", dose: "1 جرام", category: "مضاد حيوي واسع المجال", pharmacies: [
+                { name: "صيدلية الشفا", governorate: "القاهرة", available: true },
+                { name: "صيدلية النور", governorate: "القاهرة", available: true },
+                { name: "صيدلية الرحمة", governorate: "أسيوط", available: true }
+            ]},
+            { name: "كاتافلام", dose: "50 ملغ", category: "مضاد للالتهابات ومسكن", pharmacies: [
+                { name: "صيدلية الحياة", governorate: "الجيزة", available: true },
+                { name: "صيدلية الشروق", governorate: "الجيزة", available: true }
+            ]},
+            { name: "كونكور", dose: "5 ملغ", category: "أدوية ضغط القلب", pharmacies: [
+                { name: "صيدلية النور", governorate: "القاهرة", available: true },
+                { name: "صيدلية الأمان", governorate: "الإسكندرية", available: true }
+            ]}
+        ];
+
+        const initialDoctors = [
+            { name: "د. أحمد محمود", specialty: "باطنة وعيادات عامة", location: "القاهرة - مدينة نصر" },
+            { name: "د. سارة خالد", specialty: "أطفال وراضعين", location: "الجيزة - الدقي" },
+            { name: "د. محمد علي", specialty: "قلب وأوعية دموية", location: "الإسكندرية - سموحة" },
+            { name: "د. إبراهيم حسن", specialty: "عظام ومفاصل", location: "بني سويف - المركز" }
+        ];
+
+        const pharmaciesList = [
+            "صيدلية النور", "صيدلية الشروق", "صيدلية الأمان", "صيدلية الدكتورة آية", "صيدلية الشفا", "صيدلية الرحمة", "صيدلية الحياة"
+        ];
+
+        // الحالة العامة للتطبيق
+        let state = {
+            currentView: 'register', // register, login, client_home, pharmacies_dashboard, doctors_view, saved_tools
+            userData: null,
+            searchQuery: '',
+            searchResults: null,
+            notification: null,
+            savedToolsList: [],
+            newSavedToolInput: '',
+            pharmacyOrders: []
+        };
+
+        function render() {
+            const app = document.getElementById('app');
+            app.innerHTML = '';
+
+            if (state.currentView === 'register') {
+                app.innerHTML = renderRegisterScreen();
+            } else if (state.currentView === 'login') {
+                app.innerHTML = renderLoginScreen();
+            } else if (state.currentView === 'client_home') {
+                app.innerHTML = renderClientHomeScreen();
+            } else if (state.currentView === 'pharmacies_dashboard') {
+                app.innerHTML = renderPharmaciesDashboard();
+            } else if (state.currentView === 'doctors_view') {
+                app.innerHTML = renderDoctorsView();
+            } else if (state.currentView === 'saved_tools') {
+                app.innerHTML = renderSavedToolsView();
+            }
+        }
+
+        // 1. شاشة التسجيل الأولى
+        function renderRegisterScreen() {
+            return `
+                <div class="flex items-center justify-center flex-grow p-4 bg-gradient-to-br from-teal-500 to-emerald-700">
+                    <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl p-8 transform transition-all">
+                        <div class="text-center mb-6">
+                            <div class="inline-flex items-center justify-center w-16 h-16 bg-teal-100 text-teal-600 rounded-full mb-3 text-2xl shadow-inner relative">
+                                <i class="fa-solid fa-pills"></i>
+                                <i class="fa-solid fa-heart text-xs text-rose-500 absolute -top-1 -right-1"></i>
+                            </div>
+                            <h1 class="text-2xl font-black text-slate-800">دواك <span class="text-teal-600">Dawak</span></h1>
+                            <p class="text-xs text-slate-500 mt-1">صحتك... أولويتنا ❤️</p>
+                        </div>
+                        
+                        <form id="regForm" onsubmit="handleRegister(event)" class="space-y-4">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">الاسم الأساسي</label>
+                                <input type="text" id="regName" required class="w-full px-4 py-2 border rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500 text-sm" placeholder="اكتب اسمك الكامل">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">رقم الهاتف</label>
+                                <input type="tel" id="regPhone" required class="w-full px-4 py-2 border rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500 text-sm" placeholder="رقم الهاتف للتواصل">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">الرقم القومي</label>
+                                <input type="text" id="regNationalId" required maxlength="14" class="w-full px-4 py-2 border rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500 text-sm" placeholder="14 رقماً">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">البريد الإلكتروني</label>
+                                <input type="email" id="regEmail" required class="w-full px-4 py-2 border rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500 text-sm" placeholder="name@example.com">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">المحافظة</label>
+                                <select id="regGov" required class="w-full px-4 py-2 border rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500 text-sm bg-white">
+                                    <option value="">اختر المحافظة</option>
+                                    <option value="القاهرة">القاهرة</option>
+                                    <option value="الجيزة">الجيزة</option>
+                                    <option value="الإسكندرية">الإسكندرية</option>
+                                    <option value="بني سويف">بني سويف</option>
+                                    <option value="أسيوط">أسيوط</option>
+                                </select>
+                            </div>
+                            <button type="submit" class="w-full bg-teal-600 hover:bg-teal-700 text-white font-bold py-3 rounded-xl shadow-lg transition duration-200 mt-2">
+                                ارسال التسجيل والانتقال للدخول
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            `;
+        }
+
+        function handleRegister(e) {
+            e.preventDefault();
+            state.userData = {
+                name: document.getElementById('regName').value,
+                phone: document.getElementById('regPhone').value,
+                nationalId: document.getElementById('regNationalId').value,
+                email: document.getElementById('regEmail').value,
+                governorate: document.getElementById('regGov').value
+            };
+            state.currentView = 'login';
+            render();
+        }
+
+        // 2. شاشة تسجيل الدخول الإلزامية
+        function renderLoginScreen() {
+            return `
+                <div class="flex items-center justify-center flex-grow p-4 bg-gradient-to-br from-slate-800 to-teal-900">
+                    <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl p-8">
+                        <div class="text-center mb-6">
+                            <h2 class="text-2xl font-bold text-slate-800">تسجيل الدخول</h2>
+                            <p class="text-xs text-slate-500 mt-1">يجب تسجيل الدخول بالبريد المسجل والرقم القومي للوصول</p>
+                        </div>
+                        <form onsubmit="handleLogin(event)" class="space-y-4">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">البريد الإلكتروني المسجل</label>
+                                <input type="email" id="loginEmail" required class="w-full px-4 py-2 border rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500 text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">الرقم القومي (كلمة المرور)</label>
+                                <input type="password" id="loginPass" required class="w-full px-4 py-2 border rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500 text-sm">
+                            </div>
+                            <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-xl shadow-lg transition duration-200">
+                                دخول لوحة التحكم والبحث
+                            </button>
+                        </form>
+                        <div class="mt-4 flex justify-between items-center text-xs">
+                            <button onclick="state.currentView='register'; render();" class="text-teal-600 font-semibold hover:underline">إعادة التسجيل</button>
+                            <button onclick="promptPharmaciesPin()" class="text-slate-600 font-semibold hover:underline"><i class="fa-solid fa-clinic-medical"></i> صفحة الصيدليات (0000)</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function handleLogin(e) {
+            e.preventDefault();
+            const email = document.getElementById('loginEmail').value;
+            if (state.userData && email === state.userData.email) {
+                state.currentView = 'client_home';
+                render();
+            } else {
+                alert("البريد الإلكتروني غير متطابق مع بيانات التسجيل!");
+            }
+        }
+
+        // 3. صفحة العميل الرئيسية والبحث الذكي الشامل
+        function renderClientHomeScreen() {
+            return `
+                <header class="bg-white shadow-sm border-b sticky top-0 z-50">
+                    <div class="max-w-6xl mx-auto px-4 py-3 flex justify-between items-center">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 bg-teal-600 text-white rounded-xl flex items-center justify-center text-lg font-black shadow relative">
+                                <i class="fa-solid fa-pills"></i>
+                                <i class="fa-solid fa-heart text-[8px] text-rose-300 absolute -top-0.5 -right-0.5"></i>
+                            </div>
+                            <div>
+                                <h1 class="text-base font-bold text-teal-800 leading-tight">دواك <span class="text-xs font-normal text-slate-500">| صحتك... أولويتنا ❤️</span></h1>
+                                <p class="text-[10px] text-slate-400">مرحباً، ${state.userData?.name || 'صيدلي'} | المحافظة: ${state.userData?.governorate || 'غير محددة'}</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button onclick="promptDoctorsPin()" class="bg-indigo-50 text-indigo-700 hover:bg-indigo-100 px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5">
+                                <i class="fa-solid fa-user-doctor"></i> اسأل دكتور (0000)
+                            </button>
+                            <button onclick="promptSavedToolsPin()" class="bg-amber-50 text-amber-700 hover:bg-amber-100 px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5">
+                                <i class="fa-solid fa-box-archive"></i> أدويتي المحفوظة (0000)
+                            </button>
+                            <button onclick="promptPharmaciesPin()" class="bg-teal-50 text-teal-700 hover:bg-teal-100 px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5">
+                                <i class="fa-solid fa-clinic-medical"></i> صفحة الصيدليات (0000)
+                            </button>
+                            <button onclick="state.currentView='login'; render();" class="text-rose-600 hover:bg-rose-50 p-2 rounded-lg text-xs" title="خروج">
+                                <i class="fa-solid fa-right-from-bracket"></i>
+                            </button>
+                        </div>
+                    </div>
+                </header>
+
+                <main class="flex-grow max-w-4xl mx-auto px-4 py-8 w-full">
+                    <!-- قسم البحث الشامل -->
+                    <div class="bg-gradient-to-r from-teal-600 to-emerald-600 rounded-3xl p-8 text-white shadow-xl mb-8">
+                        <h2 class="text-2xl font-black mb-2 text-center">ابحث عن أي دواء فوراً</h2>
+                        <p class="text-xs text-teal-100 text-center mb-6">اكتب اسم الدواء وسنقوم بعرض تواجده في الصيدليات ومحيطك بدقة فائقة</p>
+                        
+                        <div class="relative max-w-xl mx-auto">
+                            <input type="text" id="drugSearchInput" placeholder="اكتب اسم الدواء هنا (مثال: بانادول، أوميبرازول...)" 
+                                class="w-full px-5 py-4 pl-12 rounded-2xl text-slate-800 text-sm focus:outline-none shadow-lg bg-white/95 backdrop-blur"
+                                oninput="handleSearch(this.value)" value="${state.searchQuery}">
+                            <i class="fa-solid fa-search absolute left-4 top-4 text-slate-400 text-lg"></i>
+                        </div>
+                    </div>
+
+                    <!-- إشعار حالة التوافر -->
+                    <div id="notificationArea">
+                        ${state.notification ? renderNotificationBox(state.notification) : ''}
+                    </div>
+
+                    <!-- نتائج البحث وتوافر الدواء -->
+                    <div id="searchResultsArea" class="space-y-4">
+                        ${state.searchQuery ? renderSearchResultsList(state.searchResults) : renderDefaultPromptMessage()}
+                    </div>
+                </main>
+            `;
+        }
+
+        function renderDefaultPromptMessage() {
+            return `
+                <div class="text-center py-12 bg-white rounded-2xl shadow-sm border border-slate-100">
+                    <div class="text-slate-300 text-4xl mb-3"><i class="fa-solid fa-capsules"></i></div>
+                    <p class="text-slate-500 text-sm">ابدأ بكتابة اسم أي دواء في مربع البحث بالأعلى لتظهر تفاصيل توافره في الصيدليات والمحافظات.</p>
+                </div>
+            `;
+        }
+
+        function handleSearch(query) {
+            state.searchQuery = query.trim();
+            if (!state.searchQuery) {
+                state.searchResults = null;
+                state.notification = null;
+                render();
+                return;
+            }
+
+            const q = state.searchQuery.toLowerCase();
+            const found = initialMedicines.filter(m => m.name.toLowerCase().includes(q) || m.category.toLowerCase().includes(q));
+            state.searchResults = found;
+
+            if (found.length > 0) {
+                state.notification = { type: 'success', text: `تم العثور على نتائج لدواء "${state.searchQuery}" في محيطك والمحافظات!` };
+            } else {
+                state.notification = { type: 'danger', text: `الدواء "${state.searchQuery}" غير متوفر حالياً. يمكنك إضافته سراً إلى أدويتي المحفوظة بررمز 0000.` };
+            }
+            render();
+        }
+
+        function renderNotificationBox(notif) {
+            const bgClass = notif.type === 'success' ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-rose-50 border-rose-200 text-rose-800';
+            const icon = notif.type === 'success' ? 'fa-circle-check text-emerald-600' : 'fa-circle-exclamation text-rose-600';
+            return `
+                <div class="${bgClass} border p-4 rounded-2xl mb-6 flex items-center justify-between shadow-sm">
+                    <div class="flex items-center gap-3">
+                        <i class="fa-solid ${icon} text-xl"></i>
+                        <span class="text-sm font-bold">${notif.text}</span>
+                    </div>
+                    ${notif.type === 'danger' ? `<button onclick="promptSavedToolsPin()" class="text-xs bg-rose-600 text-white px-3 py-1.5 rounded-lg font-bold shadow hover:bg-rose-700">أدويتي المحفوظة (0000)</button>` : ''}
+                </div>
+            `;
+        }
+
+        function renderSearchResultsList(results) {
+            if (results.length === 0) {
+                return `
+                    <div class="bg-white p-6 rounded-2xl shadow-sm border text-center">
+                        <p class="text-slate-600 text-sm mb-3">عذراً، لم نتمكن من العثور على دواء مطابق لـ "${state.searchQuery}".</p>
+                        <p class="text-xs text-slate-400 mb-4">يمكنك حفظه في خانة "أدويتي المحفوظة" السرية.</p>
+                        <button onclick="promptSavedToolsPin()" class="bg-amber-600 text-white px-4 py-2 rounded-xl text-xs font-bold">فتح أدويتي المحفوظة (0000)</button>
+                    </div>
+                `;
+            }
+
+            return results.map(med => `
+                <div class="bg-white p-6 rounded-2xl shadow-md border border-slate-100">
+                    <div class="flex justify-between items-start mb-3">
+                        <div>
+                            <span class="text-xs bg-teal-100 text-teal-800 px-2.5 py-1 rounded-md font-bold">${med.category}</span>
+                            <h3 class="text-lg font-black text-slate-800 mt-2">${med.name} - ${med.dose}</h3>
+                        </div>
+                        <span class="text-xs text-slate-500 bg-slate-100 px-3 py-1 rounded-full"><i class="fa-solid fa-map-pin text-teal-600"></i> محافظة العميل: ${state.userData?.governorate || 'القاهرة'}</span>
+                    </div>
+                    <hr class="my-3 border-slate-100">
+                    <h4 class="text-xs font-bold text-slate-600 mb-2">توافر الدواء في محيطك والصيدليات المتاحة:</h4>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        ${med.pharmacies.map(p => `
+                            <div class="p-3 bg-slate-50 border rounded-xl flex items-center justify-between">
+                                <div>
+                                    <p class="text-xs font-bold text-slate-800"><i class="fa-solid fa-clinic-medical text-teal-600 ml-1"></i> ${p.name}</p>
+                                    <p class="text-[10px] text-slate-500">المحافظة: ${p.governorate} ${p.governorate === (state.userData?.governorate) ? '<span class="text-teal-600 font-bold">(في محيطك)</span>' : '<span class="text-amber-600">(محافظة أخرى)</span>'}</p>
+                                </div>
+                                <span class="text-[10px] px-2.5 py-1 rounded-full font-bold ${p.available ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">
+                                    ${p.available ? 'متوفر' : 'غير متوفر'}
+                                </span>
+                            </div>
+                        `).join('')}
+                    </div>
+                    <div class="mt-4 flex justify-end">
+                        <button onclick="sendOrderToPharmacy('${med.name}')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs px-4 py-2 rounded-xl font-bold shadow">
+                            <i class="fa-solid fa-paper-plane ml-1"></i> إرسال طلب الدواء إلى صفحة الصيدليات
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function sendOrderToPharmacy(medName) {
+            state.pharmacyOrders.push({
+                id: Date.now(),
+                medicine: medName,
+                client: state.userData?.name || 'صيدلي',
+                phone: state.userData?.phone || '01000000000',
+                governorate: state.userData?.governorate || 'القاهرة',
+                status: 'طلب جديد'
+            });
+            alert(`تم إرسال طلب دواء "${medName}" بنجاح! يمكنك مراجعته الآن في صفحة الصيدليات المحمية بررمز 0000.`);
+        }
+
+        // 4. حماية صفحة الأطباء بررمز 0000
+        function promptDoctorsPin() {
+            const pin = prompt("أدخل الرمز السري لعرض صفحة الأطباء (0000):");
+            if (pin === "0000") {
+                state.currentView = 'doctors_view';
+                render();
+            } else if (pin !== null) {
+                alert("الرمز السري غير صحيح!");
+            }
+        }
+
+        function renderDoctorsView() {
+            return `
+                <div class="min-h-screen bg-slate-100 flex flex-col">
+                    <header class="bg-white shadow-sm border-b px-4 py-3 flex justify-between items-center">
+                        <div class="flex items-center gap-2">
+                            <button onclick="state.currentView='client_home'; render();" class="text-slate-600 hover:text-teal-600 text-sm font-bold">
+                                <i class="fa-solid fa-arrow-right"></i> العودة للرئيسية
+                            </button>
+                        </div>
+                        <h1 class="text-base font-bold text-slate-800"><i class="fa-solid fa-user-doctor text-indigo-600"></i> صفحة اسأل دكتور (محمية بـ 0000)</h1>
+                        <div></div>
+                    </header>
+                    <main class="max-w-4xl mx-auto px-4 py-8 w-full flex-grow">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            ${initialDoctors.map(doc => `
+                                <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex flex-col justify-between">
+                                    <div>
+                                        <div class="flex items-center gap-3 mb-3">
+                                            <div class="w-12 h-12 bg-indigo-50 text-indigo-600 rounded-full flex items-center justify-center text-xl font-bold">
+                                                <i class="fa-solid fa-user-doctor"></i>
+                                            </div>
+                                            <div>
+                                                <h3 class="text-base font-bold text-slate-800">${doc.name}</h3>
+                                                <p class="text-xs text-indigo-600 font-semibold">${doc.specialty}</p>
+                                            </div>
+                                        </div>
+                                        <p class="text-xs text-slate-500 mb-4"><i class="fa-solid fa-location-dot ml-1"></i> ${doc.location}</p>
+                                    </div>
+                                    <button onclick="alert('تم إرسال استشارتك إلى ${doc.name} بنجاح!')" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 rounded-xl text-xs transition">
+                                        اسأل الطبيب الآن
+                                    </button>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </main>
+                </div>
+            `;
+        }
+
+        // 5. حماية أدويتي المحفوظة بررمز 0000
+        function promptSavedToolsPin() {
+            const pin = prompt("أدخل الرمز السري للوصول إلى أدويتي المحفوظة (0000):");
+            if (pin === "0000") {
+                state.currentView = 'saved_tools';
+                render();
+            } else if (pin !== null) {
+                alert("الرمز السري غير صحيح!");
+            }
+        }
+
+        function renderSavedToolsView() {
+            return `
+                <div class="min-h-screen bg-slate-100 flex flex-col">
+                    <header class="bg-white shadow-sm border-b px-4 py-3 flex justify-between items-center">
+                        <div class="flex items-center gap-2">
+                            <button onclick="state.currentView='client_home'; render();" class="text-slate-600 hover:text-teal-600 text-sm font-bold">
+                                <i class="fa-solid fa-arrow-right"></i> العودة للرئيسية
+                            </button>
+                        </div>
+                        <h1 class="text-base font-bold text-slate-800"><i class="fa-solid fa-box-archive text-amber-600"></i> أدويتي المحفوظة (0000)</h1>
+                        <div></div>
+                    </header>
+                    <main class="max-w-2xl mx-auto px-4 py-8 w-full flex-grow">
+                        <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 mb-6">
+                            <h2 class="text-sm font-bold text-slate-800 mb-3">إضافة دواء جديد إلى المحفوظات السرية:</h2>
+                            <div class="flex gap-2">
+                                <input type="text" id="newSavedToolInput" placeholder="اكتب اسم الدواء لحفظه سراً..." class="flex-grow px-4 py-2 border rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-amber-500">
+                                <button onclick="addSavedTool()" class="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded-xl text-xs font-bold transition">حفظ</button>
+                            </div>
+                        </div>
+
+                        <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+                            <h2 class="text-base font-bold text-slate-800 mb-4">قائمة الأدوية والمستلزمات المحفوظة سراً:</h2>
+                            ${state.savedToolsList.length === 0 ? '<p class="text-xs text-slate-400">لا توجد أدوية محفوظة حالياً.</p>' : `
+                                <ul class="space-y-2">
+                                    ${state.savedToolsList.map((item, idx) => `
+                                        <li class="p-3 bg-amber-50 border border-amber-100 rounded-xl flex justify-between items-center">
+                                            <span class="text-xs font-bold text-slate-800">${idx + 1}. دواء: ${item}</span>
+                                            <span class="text-[10px] bg-amber-200 text-amber-800 px-2 py-0.5 rounded-md">محفوظ سراً (0000)</span>
+                                        </li>
+                                    `).join('')}
+                                </ul>
+                            `}
+                        </div>
+                    </main>
+                </div>
+            `;
+        }
+
+        function addSavedTool() {
+            const input = document.getElementById('newSavedToolInput');
+            const val = input.value.trim();
+            if (val) {
+                state.savedToolsList.push(val);
+                input.value = '';
+                render();
+            } else {
+                alert("يرجى كتابة اسم الدواء أولاً.");
+            }
+        }
+
+        // 6. حماية صفحة الصيدليات بررمز 0000 وعرض ملخص البيانات والطلبات المرسلة
+        function promptPharmaciesPin() {
+            const pin = prompt("أدخل الرمز السري للوصول إلى صفحة الصيدليات (0000):");
+            if (pin === "0000") {
+                state.currentView = 'pharmacies_dashboard';
+                render();
+            } else if (pin !== null) {
+                alert("الرمز السري غير صحيح!");
+            }
+        }
+
+        function renderPharmaciesDashboard() {
+            return `
+                <div class="min-h-screen bg-slate-100 flex flex-col">
+                    <header class="bg-white shadow-sm border-b px-4 py-3 flex justify-between items-center">
+                        <div class="flex items-center gap-2">
+                            <button onclick="state.currentView='client_home'; render();" class="text-slate-600 hover:text-teal-600 text-sm font-bold">
+                                <i class="fa-solid fa-arrow-right"></i> العودة للرئيسية
+                            </button>
+                        </div>
+                        <h1 class="text-base font-bold text-teal-800"><i class="fa-solid fa-clinic-medical"></i> صفحة الصيدليات المعتمدة والطلبات (محمية بـ 0000)</h1>
+                        <button onclick="state.currentView='login'; render();" class="text-xs text-slate-500 font-bold">تسجيل الخروج</button>
+                    </header>
+
+                    <main class="max-w-5xl mx-auto px-4 py-8 w-full flex-grow">
+                        <!-- ملخص بيانات المسجل الحالي -->
+                        ${state.userData ? `
+                            <div class="bg-teal-50 border border-teal-200 p-5 rounded-2xl mb-6 shadow-sm">
+                                <h3 class="text-xs font-bold text-teal-800 mb-2"><i class="fa-solid fa-user-shield ml-1"></i> ملخص بيانات المسجل الحالي (الاسم والمحافظة):</h3>
+                                <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs text-teal-900">
+                                    <div><strong>الاسم:</strong> ${state.userData.name}</div>
+                                    <div><strong>الهاتف:</strong> ${state.userData.phone}</div>
+                                    <div><strong>المحافظة:</strong> ${state.userData.governorate}</div>
+                                    <div><strong>البريد:</strong> ${state.userData.email}</div>
+                                </div>
+                            </div>
+                        ` : ''}
+
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                            <!-- قائمة الصيدليات المتاحة -->
+                            <div class="bg-white p-5 rounded-2xl shadow-sm border md:col-span-1">
+                                <h3 class="text-sm font-bold text-slate-800 mb-3"><i class="fa-solid fa-store text-teal-600"></i> الصيدليات المسجلة (النور، الشروق، آية...):</h3>
+                                <ul class="space-y-2 text-xs">
+                                    ${pharmaciesList.map(pharmacy => `
+                                        <li class="p-2.5 bg-slate-50 rounded-xl font-semibold text-slate-700 flex items-center justify-between">
+                                            <span>${pharmacy}</span>
+                                            <i class="fa-solid fa-check text-emerald-600"></i>
+                                        </li>
+                                    `).join('')}
+                                </ul>
+                            </div>
+
+                            <!-- طلبات الأدوية الواردة للصيدليات -->
+                            <div class="bg-white p-5 rounded-2xl shadow-sm border md:col-span-2">
+                                <h3 class="text-sm font-bold text-slate-800 mb-3"><i class="fa-solid fa-clipboard-list text-teal-600"></i> الطلبات الواردة للصيدليات من العملاء:</h3>
+                                ${state.pharmacyOrders.length === 0 ? '<p class="text-xs text-slate-400">لا توجد طلبات أدوية مرسلة حتى الآن. قم بالبحث عن دواء وإرساله من الصفحة الرئيسية.</p>' : `
+                                    <div class="space-y-3">
+                                        ${state.pharmacyOrders.map(order => `
+                                            <div class="p-4 border rounded-xl bg-slate-50 flex justify-between items-center">
+                                                <div>
+                                                    <p class="text-xs font-bold text-slate-800">الدواء المطلوب: <span class="text-teal-600">${order.medicine}</span></p>
+                                                    <p class="text-[10px] text-slate-500 mt-1">العميل: ${order.client} | الهاتف: ${order.phone} | المحافظة: ${order.governorate}</p>
+                                                </div>
+                                                <div class="flex items-center gap-2">
+                                                    <span class="text-[10px] px-2.5 py-1 rounded-full font-bold bg-teal-100 text-teal-800">${order.status}</span>
+                                                    <button onclick="alert('تم تأكيد تجهيز الطلب للصيدلية بنجاح!')" class="bg-teal-600 text-white text-[10px] px-3 py-1.5 rounded-lg font-bold hover:bg-teal-700">تأكيد التوافر</button>
+                                                </div>
+                                            </div>
+                                        `).join('')}
+                                    </div>
+                                `}
+                            </div>
+                        </div>
+                    </main>
+                </div>
+            `;
+        }
+
+        // بدء التشغيل لأول مرة
+        render();
+    </script>
+</body>
+</html>
